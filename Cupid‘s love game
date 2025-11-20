@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cupid's Arrow - 10 Level Campaign</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pacifico&family=Quicksand:wght@400;700&display=swap');
+
+        :root {
+            --primary: #ff6b81;
+            --secondary: #ff9eb5;
+            --gold: #ffd700;
+            --purple: #a55eea;
+            --text: #2f3542;
+            --rain-color: #a4b0be;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: linear-gradient(135deg, #fce4ec 0%, #f3e5f5 50%, #e1bee7 100%);
+            font-family: 'Quicksand', sans-serif;
+            touch-action: none;
+            user-select: none;
+            transition: background 2s;
+        }
+
+        body.raining {
+            background: linear-gradient(180deg, #2f3542 0%, #57606f 100%);
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI Overlays */
+        .ui-layer {
+            position: absolute;
+            pointer-events: none;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center; /* Center everything horizontally */
+            padding: 15px;
+            box-sizing: border-box;
+            gap: 10px; /* Space between rows */
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 600px; /* Prevent spreading too wide on desktop */
+        }
+
+        .hud-item {
+            font-family: 'Pacifico', cursive;
+            font-size: 1.5rem;
+            color: var(--primary);
+            text-shadow: 2px 2px 0px white;
+            background: rgba(255,255,255,0.6);
+            padding: 5px 20px;
+            border-radius: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            white-space: nowrap;
+        }
+        
+        .timer-urgent {
+            color: #ff4757;
+            background: rgba(255, 255, 255, 0.9);
+            animation: pulse 0.5s infinite;
+        }
+
+        /* Fixed: Removed absolute positioning to prevent overlap */
+        .level-indicator {
+            font-family: 'Pacifico', cursive;
+            font-size: 2.2rem;
+            color: var(--purple);
+            text-shadow: 3px 3px 0px white;
+            opacity: 0.9;
+            z-index: 10;
+            margin-top: -5px; /* Pull it up slightly */
+        }
+
+        .target-container {
+            font-size: 1.3rem;
+            color: var(--purple);
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        /* Start / Game Over Screens */
+        .modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 30px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0, 0.2);
+            pointer-events: auto;
+            border: 4px solid var(--secondary);
+            max-width: 90%;
+            width: 400px;
+            z-index: 100;
+        }
+
+        h1 {
+            font-family: 'Pacifico', cursive;
+            color: var(--primary);
+            font-size: 2.5rem;
+            margin: 0 0 10px 0;
+            line-height: 1;
+        }
+
+        .level-badge {
+            background: var(--purple);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+            display: inline-block;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .modal-stat {
+            font-size: 1.2rem;
+            margin: 10px 0;
+            font-weight: bold;
+            color: var(--text);
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 10px 30px;
+            border-radius: 20px;
+            color: white;
+            font-weight: bold;
+            font-size: 1.5rem;
+            margin: 15px 0;
+        }
+        .badge-success { background: #2ed573; box-shadow: 0 5px 15px rgba(46, 213, 115, 0.4); }
+        .badge-fail { background: #747d8c; }
+        .badge-win { background: linear-gradient(45deg, #f1c40f, #e67e22); box-shadow: 0 5px 15px rgba(241, 196, 15, 0.4); }
+
+        .btn {
+            background: linear-gradient(45deg, var(--primary), var(--purple));
+            border: none;
+            padding: 15px 40px;
+            color: white;
+            font-family: 'Quicksand', sans-serif;
+            font-weight: bold;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(255, 107, 129, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+            outline: none;
+            margin-top: 15px;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 20px rgba(255, 107, 129, 0.6);
+        }
+
+        .combo-text {
+            position: absolute;
+            font-family: 'Pacifico', cursive;
+            font-size: 2rem;
+            color: var(--gold);
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+            z-index: 50;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(0.5); opacity: 0; }
+            20% { transform: translateY(-20px) scale(1.2); opacity: 1; }
+            100% { transform: translateY(-100px) scale(1); opacity: 0; }
+        }
+
+        .hidden { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    
+    <div class="ui-layer">
+        <div class="top-bar">
+            <div class="hud-item">Score: <span id="scoreEl">0</span></div>
+            <div class="hud-item" id="timerEl">60s</div>
+        </div>
+        
+        <!-- Fixed: Level indicator now flows naturally in flex column -->
+        <div class="level-indicator" id="levelEl">Level 1</div>
+        
+        <div class="hud-item target-container" id="targetEl">
+            Hearts: 0/10
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="startScreen" class="modal">
+        <h1>Cupid's Journey</h1>
+        <p>Travel through <strong>10 Levels</strong> of love!</p>
+        <div class="modal-stat" style="background: #f1f2f6; border-radius: 10px; padding: 15px;">
+            <span>Level 1 Goal:</span>
+            <span style="color:var(--primary)">10 Hearts</span>
+        </div>
+        <div class="modal-stat" style="background: #f1f2f6; border-radius: 10px; padding: 15px; margin-top: 5px;">
+            <span>Time Limit:</span>
+            <span style="color:var(--primary)">60s</span>
+        </div>
+        <button class="btn" onclick="startGame()">Start Level 1</button>
+    </div>
+
+    <!-- Result Screen -->
+    <div id="resultScreen" class="modal hidden">
+        <div class="level-badge" id="resultLevelBadge">Level 1</div>
+        <h1 id="resultTitle">Level Complete!</h1>
+        <div id="resultBadge" class="status-badge badge-success">PASSED</div>
+        
+        <div class="modal-stat">
+            <span>Collected:</span>
+            <span id="finalHearts">0 / 10</span>
+        </div>
+        <div class="modal-stat">
+            <span>Total Score:</span>
+            <span id="finalScore">0</span>
+        </div>
+
+        <p id="resultMessage" style="font-size: 0.9rem; margin-top: 15px;">Great job!</p>
+        <button id="actionBtn" class="btn" onclick="nextLevel()">Next Level</button>
+    </div>
+</div>
+
+<script>
+/**
+ * AUDIO SYSTEM
+ */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let noiseBuffer = null;
+
+function createNoiseBuffer() {
+    const bufferSize = audioCtx.sampleRate * 2;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const output = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) output[i] = Math.random() * 2 - 1;
+    return buffer;
+}
+
+const playSound = (type) => {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+
+    if (type === 'shoot') {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(600, now);
+        osc.frequency.exponentialRampToValueAtTime(100, now + 0.2);
+        g.gain.setValueAtTime(0.1, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.2);
+    } 
+    else if (type === 'hit') {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(800, now);
+        osc.frequency.linearRampToValueAtTime(1200, now + 0.1);
+        g.gain.setValueAtTime(0.1, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+    }
+    else if (type === 'applause') {
+        if (!noiseBuffer) noiseBuffer = createNoiseBuffer();
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 1000;
+        const g = audioCtx.createGain();
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(audioCtx.destination);
+        g.gain.setValueAtTime(0, now);
+        g.gain.linearRampToValueAtTime(0.2, now + 0.5);
+        g.gain.linearRampToValueAtTime(0, now + 2.0);
+        src.start(now);
+        src.stop(now + 2.0);
+    }
+    else if (type === 'crying') {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(600, now);
+        osc.frequency.linearRampToValueAtTime(400, now + 0.4);
+        osc.frequency.setValueAtTime(600, now + 0.5);
+        osc.frequency.linearRampToValueAtTime(400, now + 0.9);
+        g.gain.setValueAtTime(0.1, now);
+        g.gain.linearRampToValueAtTime(0, now + 1.5);
+        osc.start(now);
+        osc.stop(now + 1.5);
+    }
+};
+
+/**
+ * LEVEL CONFIGURATION - Updated for noticeable difficulty curve
+ */
+const LEVELS = [
+    { time: 60, target: 10, spawnRate: 40 }, 
+    { time: 55, target: 12, spawnRate: 38 }, // -5s
+    { time: 50, target: 15, spawnRate: 35 }, // -5s
+    { time: 47, target: 18, spawnRate: 32 }, // -3s
+    { time: 44, target: 20, spawnRate: 30 }, // -3s
+    { time: 41, target: 22, spawnRate: 28 }, // -3s
+    { time: 38, target: 25, spawnRate: 25 }, // -3s
+    { time: 35, target: 28, spawnRate: 22 }, // -3s
+    { time: 30, target: 30, spawnRate: 20 }, // -5s
+    { time: 25, target: 35, spawnRate: 15 }  // Boss: 25s for 35 hearts!
+];
+
+let currentLevelIndex = 0; 
+
+/**
+ * GAME ENGINE
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let width, height;
+
+// State
+let isPlaying = false;
+let score = 0;
+let heartsCollected = 0;
+let timeLeft = 0;
+let resultMode = null; 
+
+let projectiles = [];
+let hearts = [];
+let particles = [];
+let rainParticles = [];
+let spawnTimer = 0;
+
+// Input State
+const mouse = { x: 0, y: 0, isDown: false, startX: 0, startY: 0 };
+
+function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const GRAVITY = 0.4;
+const DRAG = 0.99;
+function rand(min, max) { return Math.random() * (max - min) + min; }
+function dist(x1, y1, x2, y2) { return Math.hypot(x1 - x2, y1 - y2); }
+
+// --- Classes ---
+
+class Particle {
+    constructor(x, y, type, color) {
+        this.x = x;
+        this.y = y;
+        this.type = type; 
+        this.color = color || '#fff';
+        this.life = 1.0;
+        this.decay = rand(0.01, 0.03);
+        
+        const angle = rand(0, Math.PI * 2);
+        const speed = rand(1, 6);
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+
+        if (type === 'petal') {
+            this.rotation = rand(0, Math.PI * 2);
+            this.rotationSpeed = rand(-0.1, 0.1);
+            this.decay = 0.01;
+            this.vx *= 0.3;
+            this.vy = rand(1, 3);
+        } else if (type === 'rain') {
+            this.x = rand(0, width);
+            this.y = rand(-height, 0);
+            this.vx = 0;
+            this.vy = rand(10, 15);
+            this.life = 1;
+            this.decay = 0;
+            this.color = '#a4b0be';
+        }
+    }
+
+    update() {
+        if (this.type === 'rain') {
+            this.y += this.vy;
+            if (this.y > height) {
+                this.y = -10;
+                this.x = rand(0, width);
+            }
+            return;
+        }
+        this.x += this.vx;
+        this.y += this.vy;
+        this.life -= this.decay;
+        if (this.type === 'firework') {
+            this.vy += 0.05;
+            this.vx *= 0.95;
+        }
+    }
+
+    draw(ctx) {
+        if (this.type === 'rain') {
+            ctx.strokeStyle = 'rgba(174, 194, 224, 0.6)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y);
+            ctx.lineTo(this.x, this.y + 15);
+            ctx.stroke();
+            return;
+        }
+        ctx.save();
+        ctx.globalAlpha = this.life;
+        ctx.translate(this.x, this.y);
+        if (this.type === 'petal') {
+            ctx.rotate(this.rotation);
+            ctx.fillStyle = '#e91e63';
+            ctx.beginPath(); ctx.ellipse(0, 0, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+            ctx.fillStyle = this.color;
+            ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI*2); ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+class Arrow {
+    constructor(x, y, vx, vy) {
+        this.x = x;
+        this.y = y;
+        this.vx = vx;
+        this.vy = vy;
+        this.angle = Math.atan2(vy, vx);
+        this.active = true;
+        this.trailTimer = 0;
+    }
+
+    update() {
+        if (!this.active) return;
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vy += GRAVITY;
+        this.vx *= DRAG;
+        this.angle = Math.atan2(this.vy, this.vx);
+        this.trailTimer++;
+        if (this.trailTimer % 3 === 0) particles.push(new Particle(this.x, this.y, 'trail', '#fff'));
+        if (this.x > width + 50 || this.x < -50 || this.y > height + 50) this.active = false;
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+        ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(20, 0); ctx.stroke();
+        ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(10, -5); ctx.lineTo(10, 5); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-30, -5); ctx.lineTo(-25, 0); ctx.lineTo(-30, 5); ctx.fill();
+        ctx.restore();
+    }
+}
+
+class Heart {
+    constructor() {
+        this.r = rand(20, 40);
+        this.x = width + this.r;
+        this.y = rand(100, height - 100);
+        this.vx = -rand(2, 5 + (currentLevelIndex * 0.3)); // Faster in higher levels
+        this.type = this.pickType();
+        this.oscillationOffset = rand(0, 100);
+        this.active = true;
+    }
+
+    pickType() {
+        const r = Math.random();
+        if (r < 0.6) return 'red';
+        if (r < 0.8) return 'pink';
+        if (r < 0.9) return 'purple';
+        return 'gold';
+    }
+
+    update() {
+        this.x += this.vx;
+        this.y += Math.sin((this.x + this.oscillationOffset) * 0.02) * 1.5;
+        if (this.x < -50) this.active = false;
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.shadowBlur = 15;
+        let color;
+        switch(this.type) {
+            case 'red': color = '#ff4757'; ctx.shadowColor = '#ff6b81'; break;
+            case 'pink': color = '#ff9ff3'; ctx.shadowColor = '#f368e0'; break;
+            case 'purple': color = '#a29bfe'; ctx.shadowColor = '#6c5ce7'; break;
+            case 'gold': color = '#ffeaa7'; ctx.shadowColor = '#fdcb6e'; break;
+        }
+        ctx.fillStyle = color;
+        const s = this.r / 20; ctx.scale(s, s);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(-10, -10, -20, -5, -20, 5);
+        ctx.bezierCurveTo(-20, 15, -5, 25, 0, 35);
+        ctx.bezierCurveTo(5, 25, 20, 15, 20, 5);
+        ctx.bezierCurveTo(20, -5, 10, -10, 0, 0);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    explode() {
+        playSound('hit');
+        const count = this.type === 'gold' ? 40 : 20;
+        const pType = this.type === 'red' ? 'petal' : 'sparkle';
+        for(let i=0; i<count; i++) particles.push(new Particle(this.x, this.y, pType, this.getColor()));
+    }
+
+    getColor() {
+        if (this.type === 'red') return '#ff4757';
+        if (this.type === 'pink') return '#ff9ff3';
+        if (this.type === 'purple') return '#a29bfe';
+        return '#ffeaa7';
+    }
+}
+
+class Cupid {
+    constructor() { this.x = 100; this.y = height - 150; }
+    draw(ctx, aimAngle, power) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        // Wings
+        ctx.fillStyle = 'white';
+        ctx.beginPath(); ctx.ellipse(-20, -10, 25, 15, -0.5, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(20, -10, 25, 15, 0.5, 0, 6.28); ctx.fill();
+        // Body
+        ctx.fillStyle = '#ffccaa'; ctx.beginPath(); ctx.arc(0, 0, 25, 0, 6.28); ctx.fill();
+        // Hair
+        ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.arc(0, -5, 26, Math.PI, 0); ctx.fill();
+        // Face
+        ctx.fillStyle = '#2d3436'; ctx.beginPath(); ctx.arc(-8, 0, 3, 0, 6.28); ctx.arc(8, 0, 3, 0, 6.28); ctx.fill();
+        ctx.fillStyle = '#ffaaaa'; ctx.beginPath(); ctx.arc(-12, 8, 4, 0, 6.28); ctx.arc(12, 8, 4, 0, 6.28); ctx.fill();
+        
+        // Arm logic
+        let armAngle = aimAngle || -0.5;
+        ctx.save();
+        ctx.rotate(armAngle);
+        ctx.fillStyle = '#ffccaa'; ctx.fillRect(0, -5, 30, 10); 
+        // Bow
+        ctx.strokeStyle = '#d35400'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(25, 0, 30, 1.57, -1.57, true); ctx.stroke();
+        // String
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+        const pull = Math.min(power * 0.5, 20) || 0;
+        ctx.beginPath(); ctx.moveTo(25, -30); ctx.lineTo(25 - pull, 0); ctx.lineTo(25, 30); ctx.stroke();
+        
+        // Arrow
+        ctx.translate(25 - pull, 0);
+        ctx.fillStyle = '#5d4037'; ctx.fillRect(-20, -1, 40, 2);
+        ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.arc(20, 0, 5, 0, 6.28); ctx.fill();
+        
+        ctx.restore();
+        ctx.restore();
+    }
+}
+
+// --- Logic ---
+const cupid = new Cupid();
+
+function updateHUD() {
+    const config = LEVELS[currentLevelIndex];
+    document.getElementById('scoreEl').innerText = score;
+    const tEl = document.getElementById('timerEl');
+    tEl.innerText = Math.ceil(timeLeft) + 's';
+    tEl.className = (timeLeft <= 10) ? 'hud-item timer-urgent' : 'hud-item';
+
+    document.getElementById('levelEl').innerText = `Level ${currentLevelIndex + 1}`;
+    document.getElementById('targetEl').innerText = `Hearts: ${heartsCollected}/${config.target}`;
+    
+    // Color target text based on progress
+    if (heartsCollected >= config.target) {
+        document.getElementById('targetEl').style.color = '#2ed573'; // Green
+    } else {
+        document.getElementById('targetEl').style.color = '#a55eea'; // Purple
+    }
+}
+
+function showComboText(x, y, txt) {
+    const el = document.createElement('div');
+    el.className = 'combo-text';
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.innerText = txt;
+    document.getElementById('game-container').appendChild(el);
+    setTimeout(() => el.remove(), 1000);
+}
+
+function spawnFirework() {
+    const x = rand(100, width - 100);
+    const y = rand(50, height / 2);
+    const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff'];
+    const c = colors[Math.floor(rand(0, colors.length))];
+    for(let i=0; i<30; i++) particles.push(new Particle(x, y, 'firework', c));
+}
+
+function startGame() {
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('resultScreen').classList.add('hidden');
+    document.body.classList.remove('raining');
+    
+    const config = LEVELS[currentLevelIndex];
+    
+    // Reset Level State
+    heartsCollected = 0;
+    timeLeft = config.time;
+    hearts = [];
+    projectiles = [];
+    particles = [];
+    rainParticles = [];
+    isPlaying = true;
+    resultMode = null;
+    updateHUD();
+    
+    lastTime = Date.now();
+    loop();
+}
+
+function nextLevel() {
+    if (currentLevelIndex < LEVELS.length - 1) {
+        currentLevelIndex++;
+        startGame();
+    } else {
+        // Start over from Level 1 if they want to play again after winning
+        currentLevelIndex = 0;
+        score = 0;
+        startGame();
+    }
+}
+
+function endGame() {
+    isPlaying = false;
+    const config = LEVELS[currentLevelIndex];
+    const success = heartsCollected >= config.target;
+    const isLastLevel = currentLevelIndex === LEVELS.length - 1;
+
+    const screen = document.getElementById('resultScreen');
+    const badge = document.getElementById('resultBadge');
+    const title = document.getElementById('resultTitle');
+    const msg = document.getElementById('resultMessage');
+    const btn = document.getElementById('actionBtn');
+    const levelBadge = document.getElementById('resultLevelBadge');
+
+    screen.classList.remove('hidden');
+    levelBadge.innerText = `Level ${currentLevelIndex + 1}`;
+    document.getElementById('finalHearts').innerText = `${heartsCollected} / ${config.target}`;
+    document.getElementById('finalScore').innerText = score;
+
+    if (success) {
+        if (isLastLevel) {
+            // Game Beaten
+            resultMode = 'complete';
+            title.innerText = "GAME COMPLETE!";
+            badge.innerText = "MASTER CUPID";
+            badge.className = "status-badge badge-win";
+            msg.innerText = "You have conquered all 10 levels of love!";
+            btn.innerText = "Play Again";
+            btn.onclick = () => { currentLevelIndex = 0; score=0; startGame(); };
+            playSound('applause');
+        } else {
+            // Next Level
+            resultMode = 'win';
+            title.innerText = "Level Complete!";
+            badge.innerText = "SUCCESS";
+            badge.className = "status-badge badge-success";
+            msg.innerText = `Get ready! Level ${currentLevelIndex + 2} will be harder.`;
+            btn.innerText = "Start Level " + (currentLevelIndex + 2);
+            btn.onclick = nextLevel;
+            playSound('applause');
+        }
+    } else {
+        // Level Failed
+        resultMode = 'lose';
+        title.innerText = "Level Failed";
+        badge.innerText = "FAILED";
+        badge.className = "status-badge badge-fail";
+        msg.innerText = `You needed ${config.target} hearts. Don't give up!`;
+        btn.innerText = "Retry Level " + (currentLevelIndex + 1);
+        btn.onclick = startGame;
+        document.body.classList.add('raining');
+        playSound('crying');
+        for(let i=0; i<100; i++) rainParticles.push(new Particle(0,0,'rain'));
+    }
+    loop(); // Continue for FX
+}
+
+// Input
+function onDown(e) {
+    if (!isPlaying) return;
+    if (e.target.closest('.btn')) return;
+    const t = e.touches ? e.touches[0] : e;
+    mouse.isDown = true;
+    mouse.startX = t.clientX; mouse.startY = t.clientY;
+    mouse.x = t.clientX; mouse.y = t.clientY;
+}
+function onMove(e) {
+    if (!mouse.isDown) return;
+    const t = e.touches ? e.touches[0] : e;
+    mouse.x = t.clientX; mouse.y = t.clientY;
+}
+function onUp(e) {
+    if (!mouse.isDown) return;
+    mouse.isDown = false;
+    const dx = mouse.startX - mouse.x;
+    const dy = mouse.startY - mouse.y;
+    const power = Math.min(Math.hypot(dx, dy) * 0.15, 25);
+    const angle = Math.atan2(dy, dx);
+    if (power > 3) {
+        projectiles.push(new Arrow(cupid.x + 20, cupid.y, Math.cos(angle)*power, Math.sin(angle)*power));
+        playSound('shoot');
+    }
+}
+window.addEventListener('mousedown', onDown);
+window.addEventListener('mousemove', onMove);
+window.addEventListener('mouseup', onUp);
+window.addEventListener('touchstart', onDown, {passive:false});
+window.addEventListener('touchmove', onMove, {passive:false});
+window.addEventListener('touchend', onUp);
+
+// Loop
+let lastTime = Date.now();
+let lastFireworkTime = 0;
+
+function loop() {
+    const now = Date.now();
+    const dt = (now - lastTime) / 1000;
+    lastTime = now;
+
+    ctx.clearRect(0, 0, width, height);
+
+    if (isPlaying) {
+        timeLeft -= dt;
+        updateHUD();
+
+        // Dynamic spawn rate based on level config
+        spawnTimer++;
+        if (spawnTimer > LEVELS[currentLevelIndex].spawnRate) {
+            spawnTimer = 0;
+            hearts.push(new Heart());
+        }
+
+        if (timeLeft <= 0) { timeLeft = 0; endGame(); return; }
+    } 
+    else {
+        if (resultMode === 'lose') {
+            rainParticles.forEach(p => { p.update(); p.draw(ctx); });
+        } else if (resultMode === 'win' || resultMode === 'complete') {
+            if (now - lastFireworkTime > (resultMode === 'complete' ? 400 : 800)) {
+                spawnFirework();
+                lastFireworkTime = now;
+            }
+        }
+    }
+
+    if (!document.body.classList.contains('raining')) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+        ctx.beginPath(); ctx.arc(150, 100, 60, 0, Math.PI*2); ctx.arc(220, 130, 70, 0, Math.PI*2); ctx.arc(width-150, 180, 80, 0, Math.PI*2); ctx.fill();
+    }
+
+    if (mouse.isDown && isPlaying) {
+        const dx = mouse.startX - mouse.x;
+        const dy = mouse.startY - mouse.y;
+        const angle = Math.atan2(dy, dx);
+        ctx.beginPath(); ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'; ctx.setLineDash([5, 5]); ctx.lineWidth = 2;
+        ctx.moveTo(cupid.x + 20, cupid.y); ctx.lineTo(cupid.x + 20 + Math.cos(angle)*100, cupid.y + Math.sin(angle)*100); ctx.stroke(); ctx.setLineDash([]);
+        cupid.draw(ctx, angle, Math.hypot(dx, dy));
+    } else {
+        cupid.draw(ctx, 0, 0);
+    }
+
+    hearts.forEach((h, i) => { h.update(); h.draw(ctx); if (!h.active) hearts.splice(i, 1); });
+    projectiles.forEach((a, i) => { a.update(); a.draw(ctx); if (!a.active) projectiles.splice(i, 1); });
+    particles.forEach((p, i) => { p.update(); p.draw(ctx); if (p.life <= 0) particles.splice(i, 1); });
+
+    // Collisions
+    if (isPlaying) {
+        for (let a = projectiles.length - 1; a >= 0; a--) {
+            const arrow = projectiles[a];
+            if (!arrow.active) continue;
+            for (let i = hearts.length - 1; i >= 0; i--) {
+                let h = hearts[i];
+                if (dist(arrow.x, arrow.y, h.x, h.y) < h.r + 10) {
+                    heartsCollected++;
+                    score += (h.type === 'gold' ? 500 : 100);
+                    showComboText(h.x, h.y, "+1 Heart");
+                    h.explode();
+                    hearts.splice(i, 1);
+                    arrow.active = false;
+                    break;
+                }
+            }
+        }
+    }
+    requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
